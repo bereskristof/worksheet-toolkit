@@ -83,7 +83,8 @@ public partial class SolvePage
         var isPathEmpty = string.IsNullOrEmpty(textboxText);
         CorrectPdf.IsEnabled = isPathValid;
         InvalidPathWarningBox.Visibility = (isPathValid || isPathEmpty) ? Visibility.Collapsed : Visibility.Visible;
-        InitPageCount();
+        if (isPathValid)
+            InitPageCount();
     }
 
     private void InitPageCount()
