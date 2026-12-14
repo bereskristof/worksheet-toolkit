@@ -116,15 +116,52 @@ internal class ScanResultView : INotifyPropertyChanged, IComparable<ScanResultVi
         return sb;
     }
 
-    public DualAutoSeparatedStringBuilder ToTaskCsv(int pageIndex, LocaleSpecifics localeSpecifics)
+    public DualAutoSeparatedStringBuilder ToTaskCsv(int pageIndex, LocaleSpecifics localeSpecifics, int start, int end)
     {
         var sb = ToCsvCommonHeader(pageIndex, localeSpecifics);
-        var orderedResults = (Backing.Ok?.Results ?? []).OrderBy(r => r.TaskIndex).ToArray();
-        foreach (var result in orderedResults)
+        var orderedResults = (Backing.Ok?.Results ?? []).OrderBy(r => r.TaskIndex)
+            .Append(QuestionResult.Placeholder) // Dummy result that is never stringified to always have a valid array index
+            .ToArray();
+        var resultIterator = 0; // Poor man's peekable iterator.
+        for (var i = start; i <= end; i++)
         {
-            ToCsvCommonResult(ref sb, result, localeSpecifics);
+            if (orderedResults[resultIterator].TaskIndex == i)
+            {
+                ToCsvCommonResult(ref sb, orderedResults[resultIterator], localeSpecifics);
+                resultIterator += 1;
+                while (orderedResults[resultIterator].TaskIndex == i)
+                    resultIterator += 1;
+            }
+            else
+            {
+                ToCsvCommonEmpty(ref sb);
+            }
         }
         return sb;
+    }
+
+    public long? MaxTaskIndex()
+    {
+        try
+        {
+            return (Backing.Ok?.Results ?? []).OrderBy(r => r.TaskIndex).Last().TaskIndex;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    public long? MinTaskIndex()
+    {
+        try
+        {
+            return (Backing.Ok?.Results ?? []).OrderBy(r => r.TaskIndex).First().TaskIndex;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     public DualAutoSeparatedStringBuilder ToCsvCommonHeader(int pageIndex, LocaleSpecifics localeSpecifics)
@@ -148,6 +185,11 @@ internal class ScanResultView : INotifyPropertyChanged, IComparable<ScanResultVi
         var confidence = result.Confidence.ToString("0.000", localeSpecifics.Culture);
         confidence += " " + IntToLetterAlphabetical(result.BestFilledAnswer);
         sb.Append(result.Points.ToString(), confidence);
+    }
+    
+    public static void ToCsvCommonEmpty(ref DualAutoSeparatedStringBuilder sb)
+    {
+        sb.Append("-", string.Empty);
     }
 
     public void Reset()

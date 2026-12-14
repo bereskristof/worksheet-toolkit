@@ -141,17 +141,16 @@ public partial class SolvePage
 
     private void ExportStats_OnClick(object sender, RoutedEventArgs e)
     {
-        // TODO: This only works in cases where every test has the exact same tasks, just shuffled.
         var exportPath = GetSavePath(Interface.Resources.Lang.Browse_SolveExportTitle);
         if (string.IsNullOrEmpty(exportPath)) 
             return;
         try
         {
             var locale = GetLocaleSpecifics();
-            var stringLines = _csvBuffer.Select((v, i) => v.ToTaskCsv(i, locale));
-            var maxTaskIndex = _csvBuffer.Select(v =>
-                v.Backing.Ok?.Results.Select(q => q.TaskIndex).Max()).Max() ?? 0;
-            var sb = GetStringFromDualStringBuilders(stringLines, GetCsvHeader(locale, maxTaskIndex));
+            var start = Convert.ToInt32(_csvBuffer.Select(v => v.MinTaskIndex()).Min());
+            var end = Convert.ToInt32(_csvBuffer.Select(v => v.MaxTaskIndex()).Max());
+            var stringLines = _csvBuffer.Select((v, i) => v.ToTaskCsv(i, locale, start, end));
+            var sb = GetStringFromDualStringBuilders(stringLines, GetCsvHeader(locale, start, end));
             File.WriteAllText(exportPath, sb.ToString(), Encoding.UTF8);
             MessageBox.Show(Interface.Resources.Lang.Export_ExportSaved, Interface.Resources.Lang.Export_WindowLabel, MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -180,19 +179,39 @@ public partial class SolvePage
     {
         if (!SettingsManager.GetCsvHeaders())
             return string.Empty;
-        
-        var sb = new StringBuilder();
         var sep = locale.ListSeparator;
-        sb.Append(Interface.Resources.Lang.Solve_HeaderPage).Append(sep)
-            .Append(Interface.Resources.Lang.Solve_HeaderNeptun).Append(sep)
-            .Append(Interface.Resources.Lang.Solve_HeaderTotal).Append(sep)
-            .Append(Interface.Resources.Lang.Solve_HeaderSuccess);
+        var sb = GetCsvHeaderCommon(locale);
         var taskTemplate = Interface.Resources.Lang.Solve_HeaderTask;
         foreach (var taskNum in Enumerable.Range(0, taskCount))
         {
             sb.Append(sep).Append(taskTemplate.Replace("#NUM#", (taskNum + 1).ToString()));
         }
         return sb.Append('\n').ToString();
+    }
+
+    /// Return the header for the specified range of tasks (inclusive).
+    private static string GetCsvHeader(LocaleSpecifics locale, int firstTaskIndex, int lastTaskIndex)
+    {
+        if (!SettingsManager.GetCsvHeaders())
+            return string.Empty;
+        var sep = locale.ListSeparator;
+        var sb = GetCsvHeaderCommon(locale);
+        foreach (var taskNum in Enumerable.Range(firstTaskIndex, lastTaskIndex - firstTaskIndex + 1))
+        {
+            sb.Append(sep).Append(taskNum);
+        }
+        return sb.Append('\n').ToString();
+    }
+
+    private static StringBuilder GetCsvHeaderCommon(LocaleSpecifics locale)
+    {
+        var sb = new StringBuilder();
+        var sep = locale.ListSeparator;
+        sb.Append(Interface.Resources.Lang.Solve_HeaderPage).Append(sep)
+            .Append(Interface.Resources.Lang.Solve_HeaderNeptun).Append(sep)
+            .Append(Interface.Resources.Lang.Solve_HeaderTotal).Append(sep)
+            .Append(Interface.Resources.Lang.Solve_HeaderSuccess);
+        return sb;
     }
     
     private static string GetLoadPath(string title)
@@ -239,7 +258,7 @@ public partial class SolvePage
         
         UpdateResultsTableColumns(result);
         ProgressBar.Value += 1;
-        ProgressLabel.Content = string.Format(_progressFmt, ProgressBar.Value);
+        ProgressLabel.Content = string.Format(CultureInfo.InvariantCulture, _progressFmt, ProgressBar.Value);
     }
 
     private async void SolvePagesAsync(string path)

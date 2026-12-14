@@ -16,15 +16,17 @@ public class StepCollect : IStepCollect
     private readonly CodePack _codes;
     private readonly SelectedAnswer[] _selectedAnswers;
     private readonly Check.Result[] _results;
+    private readonly long[] _questionIndices;
 
     private ScanResult? _missingData;
 
-    internal StepCollect(CodePack codes, SelectedAnswer[] selectedAnswers, Check.Result[] results, Bitmap bitmap)
+    internal StepCollect(CodePack codes, SelectedAnswer[] selectedAnswers, Check.Result[] results, Bitmap bitmap, long[] questionIndices)
     {
         _codes = codes;
         _selectedAnswers = selectedAnswers;
         _results = results;
         _bitmap = bitmap;
+        _questionIndices = questionIndices;
     }
 
     public StepCollectReturnables CollectData()
@@ -34,9 +36,9 @@ public class StepCollect : IStepCollect
             throw new UnreachableException("StepCollectData: Selected answers and correct answers are not the same length.");
         
         var questionResults = _selectedAnswers
-            .Zip(_results)
-            .Select((zip, i) => {
-                var (s, r) = zip;
+            .Zip(_results, _questionIndices)
+            .Select(zip => {
+                var (s, r, i) = zip;
                 return new QuestionResult(
                     (int)r.Points,
                     i,

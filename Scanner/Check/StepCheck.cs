@@ -29,7 +29,8 @@ public class StepCheck : IStepCheck
         {
             var correctAnswers = ExamResultObtainer.ObtainCorrectAnswers(_codes.ExamCode.Code);
             var results = CorrectAnswers(correctAnswers);
-            return new StepCollect(_codes, _selectedAnswers, results, _bitmap);
+            var questionIndices = correctAnswers.Select(c => c.QuestionId).ToArray();
+            return new StepCollect(_codes, _selectedAnswers, results, _bitmap, questionIndices);
         }
         catch (Exception e)
         {
